@@ -31,6 +31,9 @@ window.__ModuleLoader__.load({
       depCompiler: '提示词编译器',
       depCompilerOk: '使用 {mode} · {model}',
       depCompilerOff: '未配置（仍可手动填写提示词）',
+      compilerModel: '提示词编译器模型',
+      compilerDefault: '默认：{model}',
+      compilerModelHint: '选择 DSH 中已接入的模型；TELA 端口仍是本机 127.0.0.1，不走 VPN。',
       depOutput: '输出目录',
       vramFree: '空闲显存 {mb} MB',
       blockingTitle: '需要先解决以下问题才能生成',
@@ -150,6 +153,9 @@ window.__ModuleLoader__.load({
       depCompiler: 'Prompt compiler',
       depCompilerOk: 'Using {mode} · {model}',
       depCompilerOff: 'Not configured (manual prompt works)',
+      compilerModel: 'Prompt compiler model',
+      compilerDefault: 'Default: {model}',
+      compilerModelHint: 'Choose a model already connected to DSH; the TELA endpoint stays local at 127.0.0.1 and never uses the VPN.',
       depOutput: 'Output folder',
       vramFree: '{mb} MB VRAM free',
       blockingTitle: 'Fix these before generating',
@@ -697,6 +703,7 @@ window.__ModuleLoader__.load({
       const [compileBusy, setCompileBusy] = React.useState(false)
       const [compileError, setCompileError] = React.useState(null)
       const [compileInfo, setCompileInfo] = React.useState(null)
+      const [compilerChoice, setCompilerChoice] = React.useState('')
       const [submitting, setSubmitting] = React.useState(false)
       const [submitError, setSubmitError] = React.useState(null)
       const statusAbort = React.useRef(null)
@@ -776,6 +783,10 @@ window.__ModuleLoader__.load({
 
       const activeJob = jobs.find(job => job.id === activeJobId) || jobs[0] || null
       const compiler = status && status.compiler
+      const compilerCatalog = compiler && Array.isArray(compiler.catalog) ? compiler.catalog : []
+      const defaultCompilerLabel = compiler && compiler.available
+        ? (compiler.mode === 'dsh' ? ((compiler.provider || '') + ' / ' + compiler.model) : compiler.model)
+        : (compiler && compiler.mode ? compiler.mode : '—')
       const blocked = !!(status && status.readyForRemake === false)
 
       const compile = async () => {
@@ -784,6 +795,9 @@ window.__ModuleLoader__.load({
         setCompileError(null)
         setCompileInfo(null)
         try {
+          const selectedCompiler = compilerChoice
+            ? compilerCatalog.find(item => `${item.provider}/${item.id}` === compilerChoice)
+            : null
           const data = await apiFetch('/compile', {
             method: 'POST',
             body: {
@@ -793,6 +807,9 @@ window.__ModuleLoader__.load({
                 seconds: form.seconds.trim() !== '' ? Number(form.seconds) : undefined,
                 pins: form.pins.filter(pin => pin.frame !== '' && pin.image.trim() !== '').length,
               },
+              ...(selectedCompiler ? {
+                compiler: { mode: 'dsh', provider: selectedCompiler.provider, model: selectedCompiler.id },
+              } : {}),
             },
           })
           if (typeof data.prompt === 'string' && data.prompt.trim() !== '') update({ prompt: data.prompt })
@@ -836,9 +853,14 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const compilerNote = compiler && compiler.available
-        ? t('compilerUsing', { model: compiler.mode === 'dsh' ? (compiler.provider + ' / ' + compiler.model) : compiler.model })
-        : t('compilerManual')
+      const selectedCompiler = compilerChoice
+        ? compilerCatalog.find(item => `${item.provider}/${item.id}` === compilerChoice)
+        : null
+      const compilerNote = selectedCompiler
+        ? t('compilerUsing', { model: selectedCompiler.provider + ' / ' + selectedCompiler.id })
+        : compiler && compiler.available
+          ? t('compilerUsing', { model: compiler.mode === 'dsh' ? (compiler.provider + ' / ' + compiler.model) : compiler.model })
+          : t('compilerManual')
       const compileModelLabel = compileInfo
         ? (compileInfo.mode === 'dsh' ? ((compileInfo.provider || '') + ' / ' + compileInfo.model) : compileInfo.model)
         : ''
@@ -901,6 +923,17 @@ window.__ModuleLoader__.load({
             h('h2', { className: 'dtr-h2' }, t('promptTitle')),
             h(Field, { label: t('requestLabel') },
               h('textarea', { className: 'dtr-textarea', rows: 3, value: form.request, onChange: event => update({ request: event.target.value }), placeholder: t('requestPlaceholder') })),
+            h(Field, { label: t('compilerModel'), hint: t('compilerModelHint') },
+              h('select', {
+                className: 'dtr-input',
+                value: compilerChoice,
+                onChange: event => setCompilerChoice(event.target.value),
+              },
+                h('option', { value: '' }, t('compilerDefault', { model: defaultCompilerLabel })),
+                compilerCatalog.map(item => h('option', {
+                  key: `${item.provider}/${item.id}`,
+                  value: `${item.provider}/${item.id}`,
+                }, `${item.provider} / ${item.id}${item.name && item.name !== item.id ? ' · ' + item.name : ''}`)))),
             h('div', { className: 'dtr-compile-row' },
               h('button', { type: 'button', className: 'dtr-btn dtr-btn-secondary', onClick: compile, disabled: compileBusy }, compileBusy ? t('compiling') : t('compile')),
               h('span', { className: 'dtr-muted' }, compilerNote)),

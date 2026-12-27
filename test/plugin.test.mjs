@@ -11,7 +11,7 @@ import { buildTelaPayload, validateJobRequest, ValidationError } from '../lib/va
 import { probeTela, resolveRemakeModel, scanModelWeights } from '../lib/tela.js'
 import { buildStatus } from '../lib/status.js'
 import { JobStore } from '../lib/jobs.js'
-import { compilerState, compilePrompt, cleanCompiledPrompt, CompilerError } from '../lib/compiler.js'
+import { compilerState, compilePrompt, cleanCompiledPrompt, CompilerError, listCompilerModels } from '../lib/compiler.js'
 import { createHandler, ROUTE_PATH } from '../lib/http.js'
 
 const INT4 = 'viggle-remake-edit-int4.safetensors'
@@ -182,6 +182,53 @@ test('request validation resolves paths, sorts pins and enforces limits', async 
   } finally {
     await rm(ws.dir, { recursive: true, force: true })
   }
+})
+
+test('config rejects non-loopback TELA endpoints', () => {
+  assert.throws(
+    () => normalizeConfig({ telaUrl: 'http://192.168.1.20:8766' }, { pluginDir: 'D:\\p', env: {} }),
+    /local loopback endpoint/,
+  )
+  assert.throws(
+    () => normalizeConfig({ telaUrl: 'http://vpn.example:8766' }, { pluginDir: 'D:\\p', env: {} }),
+    /local loopback endpoint/,
+  )
+})
+
+test('compiler catalog lists DSH models and compile accepts a selected model', async () => {
+  const seen = []
+  const ctx = {
+    llm: {
+      listProviders: () => [{ id: 'alpha' }, { id: 'beta' }],
+      async listModels(provider) {
+        if (provider === 'alpha') return [{ id: 'a-model', name: 'Alpha Model', provider }]
+        if (provider === 'beta') return [{ id: 'b-model', name: 'Beta Model', provider }]
+        return []
+      },
+      async *stream(options) {
+        seen.push(options)
+        yield { type: 'text-delta', text: 'A calm finished shot with consistent lighting.' }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    },
+  }
+  const config = normalizeConfig({
+    promptCompiler: { mode: 'dsh', provider: 'alpha', model: 'a-model' },
+  }, { pluginDir: 'D:\\p', env: {} })
+
+  const catalog = await listCompilerModels(ctx)
+  assert.deepEqual(catalog.models.map(item => `${item.provider}/${item.id}`), ['alpha/a-model', 'beta/b-model'])
+  assert.equal(catalog.models[1].name, 'Beta Model')
+
+  const result = await compilePrompt(config, ctx, {
+    request: 'Keep the camera steady and make the sky clearer.',
+    compiler: { mode: 'dsh', provider: 'beta', model: 'b-model' },
+  })
+  assert.equal(result.prompt, 'A calm finished shot with consistent lighting.')
+  assert.equal(result.compiler.provider, 'beta')
+  assert.equal(result.compiler.model, 'b-model')
+  assert.equal(seen[0].provider, 'beta')
+  assert.equal(seen[0].model, 'b-model')
 })
 
 test('colon outside a Windows drive prefix is rejected', async () => {

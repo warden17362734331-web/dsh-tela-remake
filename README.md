@@ -21,7 +21,7 @@ DeepSeek Harness（DSH）的 **Viggle Remake Edit 帧钉选视频编辑** 插件
 | `client.js` | DSH Web 客户端 UI（侧栏图标 + `main` 面板） |
 | `locale/en.json`、`locale/zh.json` | 插件管理器的显示标题 / 描述 |
 | `icon.svg` | 原创插件图标 |
-| `test/plugin.test.mjs` | 17 个 `node:test` 单元/集成测试（假 TELA、假 OpenAI、假 DSH LLM） |
+| `test/plugin.test.mjs` | 19 个 `node:test` 单元/集成测试（假 TELA、假 OpenAI、假 DSH LLM、模型列表与本地端口校验） |
 | `test/live-status.mjs` | 对本机真实 TELA 打印一次依赖状态 |
 | `test/client-smoke.cjs` | 客户端模块加载、locale key 对齐、slot 注册冒烟 |
 
@@ -97,6 +97,8 @@ dsh plugin --profile desktop add file:<PLUGIN_DIR>
 
 也支持环境变量回退：`TELA_SERVER_URL`、`TELA_MODELS`、`TELA_CACHE`、`TELA_API_KEY`、`TELA_REMAKE_COMPILER_MODE`、`TELA_REMAKE_COMPILER_BASE_URL`、`TELA_REMAKE_COMPILER_MODEL`、`TELA_REMAKE_COMPILER_API_KEY_ENV`、`TELA_REMAKE_COMPILER_PROVIDER`。
 
+`telaUrl` 只接受本机 loopback 地址（`127.0.0.1`、`localhost`、`[::1]`）；远程地址或 VPN 地址会被拒绝。插件对 TELA 的 HTTP 请求直接走本机回环连接，不经过 `HTTP_PROXY` / `HTTPS_PROXY` / VPN，也不依赖系统代理。
+
 **安全默认值**：不配置 `promptCompiler` 时编译器为不可用状态，UI 仍可手动填写提示词；`apiKeyEnv` 只是变量名，host 不会把 key 值回传/写入日志。编译器只向模型发送需求文本、目标帧数/秒数与 pin 数量，不发送本地文件路径。
 
 ## TELA 前置条件与权重
@@ -156,7 +158,7 @@ $env:TELA_CACHE  = "<TELA_CACHE>"
 3. **源视频路径**：填 `D:\path\to\source.mp4`（绝对路径，TELA/DSH 可读）。
 4. **编辑参考帧与帧号**：每条 pin 填帧号（从 0 开始，必须小于 `frames`，不能重复）+ 一张编辑好的参考帧图片路径；1–4 条，可增删。
 5. **可选参数**：`size`（`1024x576` 或 `0.38mp`）、`frames`（17k+5，向上取整）、`seconds`（与 frames 二选一）、`seed`、`keyframe_until`。
-6. **提示词**：在「简短需求」里写一句要求（如“去掉画面里的风力发电机，保持人物动作和镜头不变”），点 **编译提示词**（需要配置 `promptCompiler`）；成功后写入下方可编辑的提示词框。未配置或编译失败时，直接在提示词框手写英文即可。
+6. **提示词**：在「简短需求」里写一句要求（如“去掉画面里的风力发电机，保持人物动作和镜头不变”）。面板的 **提示词编译器模型** 下拉框会列出 DSH 当前已接入的模型（`provider / model`），默认使用插件配置里的 `promptCompiler`；选择其他模型后点 **编译提示词** 会仅对本次编译使用该模型。成功后写入下方可编辑的提示词框；未配置或编译失败时，直接在提示词框手写英文即可。
 7. 点 **生成**：面板提交任务并每 1.5s 刷新进度，依次显示 准备中 → 提交 → 排队/渲染 → 下载成片 → 完成（或失败原因）。
 8. 完成后出现视频预览、**打开**、**下载**按钮，以及输出文件路径；可切换最近的任务标签。
 
@@ -178,12 +180,12 @@ $env:TELA_CACHE  = "<TELA_CACHE>"
 ```powershell
 cd <PLUGIN_DIR>
 node --check index.js
-node --test test/plugin.test.mjs          # 17 个测试：配置/校验/请求体/假TELA任务流/错误/编译器/HTTP鉴权
+node --test test/plugin.test.mjs          # 19 个测试：配置/校验/请求体/假TELA任务流/错误/编译器/模型选择/本地端口/HTTP鉴权
 node test/live-status.mjs                 # 对真实 TELA 打印依赖状态（无副作用）
 node test/client-smoke.cjs                # locale key 对齐 + client 模块加载
 ```
 
-验证状态：`node --test` 17/17 通过。live status 需要运行中的 TELA；若服务器尚未暴露 Remake Edit checkpoint 或磁盘找不到权重，会返回 `REMAKE_MODEL_MISSING` / `REMAKE_WEIGHTS_MISSING`。补齐权重并用 Remake checkpoint 启动 TELA 后即可生成。
+验证状态：`node --test` 19/19 通过。live status 需要运行中的 TELA；若服务器尚未暴露 Remake Edit checkpoint 或磁盘找不到权重，会返回 `REMAKE_MODEL_MISSING` / `REMAKE_WEIGHTS_MISSING`。补齐权重并用 Remake checkpoint 启动 TELA 后即可生成。
 
 ## 已知限制
 
