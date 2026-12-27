@@ -1,0 +1,43 @@
+{
+  "name": "dsh-tela-remake",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Frame-pinned video editing (Viggle Remake Edit) for DSH via a TELA server, with an optional external prompt compiler.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.3"
+  },
+  "scripts": {
+    "test": "node --test test/plugin.test.mjs",
+    "check": "node --check index.js && node --check client.js && node --check lib/config.js && node --check lib/validate.js && node --check lib/tela.js && node --check lib/compiler.js && node --check lib/status.js && node --check lib/jobs.js && node --check lib/http.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}

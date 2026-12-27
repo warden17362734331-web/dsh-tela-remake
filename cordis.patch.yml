@@ -1,0 +1,6 @@
+# dsh-tela-remake bundle patch — inserts the TELA Remake Edit host + Web UI plugin.
+# Override `config` from the profile's own cordis.patch.yml under the same id.
+- insert:
+    - id: dsh-tela-remake
+      name: dsh-tela-remake
+      config: {}

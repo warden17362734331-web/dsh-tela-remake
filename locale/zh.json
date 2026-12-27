@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "TELA Remake 帧编辑",
+    "description": "基于 TELA 服务器与 Viggle Remake Edit 权重的帧钉选视频编辑：填写源视频、1–4 个带帧号的编辑参考帧，可用可配置的外部模型把简短需求编译成 Remake 提示词，再生成、预览、打开或下载成片。面板会显示 TELA 连接状态以及服务器/磁盘上是否存在 Remake Edit checkpoint；不会自动下载多 GB 权重，也不调用 ComfyUI。"
+  }
+}

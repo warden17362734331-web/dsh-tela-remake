@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tela Remake Edit",
+    "description": "Frame-pinned video editing with the Viggle Remake Edit checkpoint on a TELA server: point at a source video, attach 1–4 edited reference frames with pin indices, compile a short request into a Remake prompt through a configurable model, and generate, preview, open, or download the result. The panel reports TELA connectivity and whether the Remake Edit checkpoint is available on the server and on disk; it never downloads multi-GB weights or calls ComfyUI."
+  }
+}
